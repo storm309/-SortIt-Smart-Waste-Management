@@ -1,0 +1,169 @@
+================================================================================
+  SORTIT - SMART CAMPUS WASTE SEGREGATION, ECO ANALYTICS & CIVIC HUB
+               TECHNICAL DOCUMENTATION & ARCHITECTURE GUIDE
+================================================================================
+
+1. OVERVIEW & ARCHITECTURE
+--------------------------------------------------------------------------------
+SortIt is an Android application built using 100% Kotlin, Jetpack Compose,
+Material 3, Room Database (KSP), Firebase Cloud Firestore, and On-Device AI/ML.
+
+Architecture Pattern: MVVM (Model-View-ViewModel) + Clean Architecture with
+Unidirectional Data Flow (UDF).
+
+Package Namespace: com.sortit.app
+
+
+2. ANDROID MANIFEST PERMISSIONS & PURPOSE
+--------------------------------------------------------------------------------
+Below is every permission requested in AndroidManifest.xml and its code usage:
+
+1. android.permission.CAMERA
+   - Purpose: Allows users to take live photos of waste items for AI
+     classification and attach photo proof when reporting broken campus bins.
+   - Code Usage: Triggered via ActivityResultContracts.TakePicture() in
+     WasteClassifierScreen.kt and ReportScreen.kt.
+
+2. android.permission.ACCESS_FINE_LOCATION & ACCESS_COARSE_LOCATION
+   - Purpose: Retrieves accurate GPS location for auto-tagging complaint
+     reports and showing the student's current position on the Campus Bin Locator Map.
+   - Code Usage: Integrated with Google Play Services FusedLocationProviderClient
+     in LocationPicker.kt and CampusBinLocatorScreen.kt.
+
+3. android.permission.RECORD_AUDIO
+   - Purpose: Enables voice-to-text input when dictating issue descriptions.
+   - Code Usage: Used in SpeechRecognizer in ReportScreen.kt.
+
+4. android.permission.INTERNET
+   - Purpose: Required for Firebase Authentication, Cloud Firestore real-time
+     snapshot listeners, Google Gemini AI API calls, and Google Maps tiles.
+   - Code Usage: Used across AuthRepository, ComplaintRepository,
+     FirebaseSyncManager, and AIDescriptionGenerator.
+
+5. android.permission.POST_NOTIFICATIONS
+   - Purpose: Required on Android 13+ (API level 33+) to display status updates
+     and eco reminders in the system notification shade.
+   - Code Usage: Checked via PermissionHelper and sent via NotificationHelper.
+
+6. android.permission.READ_MEDIA_IMAGES & READ_EXTERNAL_STORAGE (maxSdkVersion 32)
+   - Purpose: Allows users to pick existing waste/bin photos from gallery.
+   - Code Usage: Triggered via ActivityResultContracts.GetContent().
+
+
+3. APIS, LIBRARIES & CLOUD CONNECTIONS
+--------------------------------------------------------------------------------
+SortIt connects to multiple cloud APIs, AI SDKs, and local services:
+
+1. FIREBASE AUTHENTICATION (com.google.firebase:firebase-auth-ktx)
+   - Connection Method: FirebaseAuth.getInstance() in AuthRepository.kt.
+   - Functionality: Email/password authentication, anonymous guest sign-in,
+     and token session management.
+
+2. CLOUD FIRESTORE (com.google.firebase:firebase-firestore-ktx)
+   - Connection Method: FirebaseFirestore.getInstance() in ComplaintRepository.kt,
+     CampusBinRepositoryImpl.kt, CampusWorkerRepositoryImpl.kt, WasteRepositoryImpl.kt,
+     and FirebaseSyncManager.kt.
+   - Real-Time Collections:
+     * 'users' : Stores profile info, roles (student/worker/admin), ecoScore.
+     * 'complaints' : Stores civic issues, status, work progress (0-100%), and worker notes.
+     * 'complaints/{id}/messages' : Real-time chat thread between student, worker, and admin.
+     * 'campus_bins' : Real-time bin fill levels (OPERATIONAL, NEAR_FULL, FULL, MAINTENANCE).
+     * 'campus_workers' : Staff rosters, assigned zones, and bins emptied today.
+     * 'notifications' : System notifications sent to specific user UIDs.
+
+3. GOOGLE GEMINI GENERATIVE AI (com.google.ai.client.generativeai:generativeai:0.4.0)
+   - Connection Method: GenerativeModel(modelName = "gemini-2.5-flash") in
+     AIDescriptionGenerator.kt.
+   - Functionality: Converts informal student descriptions into formal 3-sentence
+     municipal complaint drafts. Includes a local fallback if offline or without API key.
+
+4. GOOGLE ML KIT IMAGE LABELING (com.google.mlkit:image-labeling:17.0.7)
+   - Connection Method: ImageLabeling.getClient() in WasteClassifier.kt and ImageClassifier.kt.
+   - Functionality: On-device visual object recognition for categorizing waste photos into
+     7 categories (Organic, Recyclable, Paper, Plastic/Metal, Glass, E-Waste, Hazardous).
+
+5. TENSORFLOW LITE (org.tensorflow:tensorflow-lite:2.14.0)
+   - Connection Method: Interpreter(loadModelFile("waste_classifier.tflite")) in WasteClassifier.kt.
+   - Functionality: Runs genuine on-device deep learning inference with 224x224 RGB image
+     normalization into direct ByteBuffer and Softmax probability calculations.
+
+6. GOOGLE MAPS COMPOSE (com.google.maps.android:maps-compose:4.3.3)
+   - Connection Method: GoogleMap Composable in CampusBinLocatorScreen.kt and LocationPicker.kt.
+   - Functionality: Interactive campus map with custom status markers for waste stations.
+
+7. GOOGLE PLAY SERVICES LOCATION (com.google.android.gms:play-services-location:21.0.1)
+   - Connection Method: LocationServices.getFusedLocationProviderClient(context).
+
+8. COIL COMPOSE (io.coil-kt:coil-compose:2.5.0)
+   - Connection Method: AsyncImage in Jetpack Compose screens for asynchronous photo rendering.
+
+
+4. DATA LAYER & DUAL-LAYER PERSISTENCE
+--------------------------------------------------------------------------------
+SortIt uses a Dual-Layer Persistence Strategy:
+
+1. LOCAL SINGLE SOURCE OF TRUTH (Room SQLite DB via KSP):
+   - Database Class: SortItDatabase.kt (Version 3)
+   - Entities: WasteRecordEntity, CampusBinEntity, CampusWorkerEntity.
+   - DAOs: WasteRecordDao, CampusBinDao, CampusWorkerDao.
+   - Benefits: Offline-first access, instant UI loading via Kotlin Flow.
+
+2. CLOUD FIRESTORE SYNCHRONIZATION:
+   - Managed by FirebaseSyncManager.kt.
+   - Listens to snapshot changes and updates Room DB in real-time.
+
+3. DATASTORE PREFERENCES:
+   - Class: PreferencesDataStore.kt (androidx.datastore:datastore-preferences:1.0.0).
+   - Stores user preferences: Dark mode, notifications enabled, campus name.
+
+
+5. ROLE-BASED ACCESS CONTROL (RBAC) & WORKFLOWS
+--------------------------------------------------------------------------------
+Defined in UserRole.kt (STUDENT, WORKER, ADMIN):
+
+- STUDENT / CITIZEN:
+  * AI Waste Scanner & Disposal Guidelines.
+  * Eco Calculator & Personal Carbon Savings.
+  * Campus Smart Bin Locator & Bin Fault Reporting.
+  * Issue Tracker & Resolution Feedback.
+
+- SANITATION WORKER / GREEN STAFF:
+  * Duty Task Queue & Bin Fault Alerts.
+  * One-tap Bin Emptying & Real-time Status Sync.
+  * Work Progress Bar (0% to 100%) & Proof Notes.
+
+- CAMPUS ADMINISTRATOR:
+  * Executive Analytics Dashboard (Active vs Resolved tickets, Cost estimates).
+  * Worker Duty Assignments & Location Mapping.
+  * Ticket Verification & Closure.
+  * User Governance & Audit Logging.
+
+
+6. BACKGROUND SERVICES, SCHEDULERS & UTILITIES
+--------------------------------------------------------------------------------
+1. JobSchedulerHelper.kt:
+   - Registers CleanupJobService running periodic 24-hour maintenance.
+2. AlarmScheduler.kt & ReminderBroadcastReceiver.kt:
+   - Uses Android AlarmManager to trigger daily eco-sorting prompts.
+3. NotificationHelper.kt:
+   - Manages Android O+ NotificationChannel ('complaints_channel').
+
+
+7. HOW TO BUILD AND RUN
+--------------------------------------------------------------------------------
+Prerequisites:
+- Android SDK 35 (Compile SDK 35, Min SDK 26, Target SDK 34)
+- JDK 17 or JDK 21 (Configured in gradle.properties: org.gradle.java.home)
+
+Commands:
+1. Open terminal in project directory: cd SortIt-main
+2. Run Unit & RBAC Tests: .\gradlew.bat test
+3. Build Debug APK: .\gradlew.bat assembleDebug
+4. Install to connected device/emulator:
+   adb install -r app\build\outputs\apk\debug\app-debug.apk
+5. Launch app:
+   adb shell am start -n com.sortit.app/.MainActivity
+
+================================================================================
+            SortIt — Sort Responsibly, Track Efficiently, Protect Sustainably.
+================================================================================

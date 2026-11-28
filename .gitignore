@@ -1,0 +1,69 @@
+# ==========================================
+# Android & Gradle Build Artifacts
+# ==========================================
+*.iml
+.gradle/
+.kotlin/
+build/
+*/build/
+out/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+
+# ==========================================
+# Local Configuration & Environment Variables
+# ==========================================
+local.properties
+secrets.properties
+*.env
+.env
+.env.*
+
+# ==========================================
+# Sensitive Credentials, Keys & Certificates
+# ==========================================
+# Signing Keys & Keystores
+*.jks
+*.keystore
+*.p12
+*.key
+*.pem
+*.pk8
+signing.properties
+
+# Google Services, Cloud & Firebase Service Accounts
+**/google-services.json
+**/google-services-*.json
+**/firebase-credentials*.json
+**/service-account*.json
+**/*serviceAccount*.json
+**/*credentials*.json
+**/*secret*.json
+
+# ==========================================
+# IDE & Editor Specific
+# ==========================================
+# Android Studio / IntelliJ IDEA
+.idea/
+*.ipr
+*.iws
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# ==========================================
+# Operating System Artifacts & Logs
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
